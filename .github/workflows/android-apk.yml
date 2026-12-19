@@ -31,6 +31,8 @@ jobs:
           cache: true
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.luckyfoundertech --project-name sarkari_jobs .
+      - name: Enable network access for official feed
+        run: sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
       - name: Install Flutter dependencies
         run: flutter pub get
       - name: Format Dart
