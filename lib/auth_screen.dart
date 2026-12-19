@@ -196,12 +196,6 @@ class _AuthScreenState extends State<AuthScreen> {
                       onPressed: _busy ? null : () => setState(() { _register = !_register; _message = null; }),
                       child: Text(_register ? 'Already have an account? Sign in' : 'New here? Create account'),
                     ),
-                    if (!AuthService.configured)
-                      const Text(
-                        'Supabase Auth setup is required before sign-in can work.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 11, color: Colors.orange),
-                      ),
                   ],
                 ),
               ),
