@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'models.dart';
+import 'auth_service.dart';
 
 const ink = Color(0xFF142B4A);
 const muted = Color(0xFF718096);
@@ -14,6 +15,8 @@ class HomeScreen extends StatefulWidget {
   final Future<void> Function(String) onSave;
   final Future<void> Function() onRefresh;
   final DateTime? lastUpdated;
+  final AuthUser user;
+  final VoidCallback onProfile;
 
   const HomeScreen({
     super.key,
@@ -24,6 +27,8 @@ class HomeScreen extends StatefulWidget {
     required this.onSave,
     required this.onRefresh,
     required this.lastUpdated,
+    required this.user,
+    required this.onProfile,
   });
 
   @override
@@ -67,7 +72,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         Text('Official recruitment notices in one place', style: TextStyle(fontSize: 11, color: muted)),
                       ],
                     )),
-                    IconButton(onPressed: widget.onRefresh, icon: const Icon(Icons.refresh, color: ink)),
+                    IconButton(onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
+                    const SizedBox(width: 4),
+                    FutureBuilder<Map<String, String>>(future: AuthService.profile(), builder: (context, snapshot) { final photo = snapshot.data?['photo'] ?? ''; final letter = widget.user.displayName.isNotEmpty ? widget.user.displayName[0] : widget.user.email[0]; return InkWell(onTap: widget.onProfile, borderRadius: BorderRadius.circular(30), child: CircleAvatar(radius: 21, backgroundImage: photo.startsWith('http') ? NetworkImage(photo) : null, child: photo.startsWith('http') ? null : Text(letter.toUpperCase())); }),
                   ]),
                   const SizedBox(height: 22),
                   const Text('Find your next', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: ink)),
@@ -366,25 +373,98 @@ class UpdatesScreen extends StatelessWidget {
   }
 }
 
-class ProfileScreen extends StatelessWidget {
-  const ProfileScreen({super.key});
+class ProfileScreen extends StatefulWidget {
+  final AuthUser user;
+  final bool darkMode;
+  final ValueChanged<bool> onThemeChanged;
+  final Future<void> Function() onSignOut;
+  const ProfileScreen({super.key, required this.user, required this.darkMode, required this.onThemeChanged, required this.onSignOut});
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final _name = TextEditingController();
+  final _phone = TextEditingController();
+  final _photo = TextEditingController();
+  bool _loaded = false;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('About this app', style: TextStyle(fontWeight: FontWeight.bold))),
-    body: ListView(padding: const EdgeInsets.all(20), children: const [
-      CircleAvatar(radius: 34, child: Icon(Icons.account_balance, size: 34)),
-      SizedBox(height: 12),
-      Center(child: Text('Sarkari Jobs', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: ink))),
-      SizedBox(height: 8),
-      Text('This app indexes public recruitment notices from official government and recruiting-body websites. It is an independent information app and is not affiliated with any government department.', textAlign: TextAlign.center, style: TextStyle(color: muted, height: 1.5)),
-      SizedBox(height: 20),
-      _InfoTile(icon: Icons.verified_outlined, title: 'Official-source links', subtitle: 'Every indexed notice links back to its source website or document.'),
-      _InfoTile(icon: Icons.sync, title: 'Automatic feed refresh', subtitle: 'The public notice feed is scheduled to refresh every six hours. Pull down on Home to reload it.'),
-      _InfoTile(icon: Icons.bookmark_outline, title: 'Saved notices', subtitle: 'Saved notices are stored on this device.'),
-      _InfoTile(icon: Icons.warning_amber_outlined, title: 'Verify before applying', subtitle: 'Always read the original notice. Extracted fields can be incomplete and deadlines can change.'),
-    ]),
-  );
+  void dispose() { _name.dispose(); _phone.dispose(); _photo.dispose(); super.dispose(); }
+
+  Future<void> _load() async {
+    if (_loaded) return;
+    final p = await AuthService.profile();
+    _name.text = p['name'] ?? widget.user.displayName;
+    _phone.text = p['phone'] ?? '';
+    _photo.text = p['photo'] ?? '';
+    if (mounted) setState(() => _loaded = true);
+  }
+
+  Future<void> _edit() async {
+    await _load();
+    if (!mounted) return;
+    await showDialog(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('Edit profile'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: _name, decoration: const InputDecoration(labelText: 'Full name')),
+        const SizedBox(height: 10),
+        TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number')),
+        const SizedBox(height: 10),
+        TextField(controller: _photo, decoration: const InputDecoration(labelText: 'Profile photo URL', hintText: 'https://...')),
+        const SizedBox(height: 8),
+        const Text('Use a public image URL. Phone number is saved on this device.', style: TextStyle(fontSize: 11)),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+        FilledButton(onPressed: () async {
+          final uri = Uri.tryParse(_photo.text.trim());
+          if (_photo.text.trim().isNotEmpty && (uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme))) return;
+          await AuthService.saveProfile(name: _name.text.trim(), phone: _phone.text.trim(), photoUrl: _photo.text.trim());
+          if (ctx.mounted) Navigator.pop(ctx);
+          if (mounted) setState(() {});
+        }, child: const Text('Save')),
+      ],
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _load();
+    final cs = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Profile & settings', style: TextStyle(fontWeight: FontWeight.bold))),
+      body: ListView(padding: const EdgeInsets.all(20), children: [
+        FutureBuilder<Map<String, String>>(future: AuthService.profile(), builder: (context, snap) {
+          final data = snap.data ?? {};
+          final photo = data['photo'] ?? '';
+          final fallback = data['name'] ?? widget.user.displayName;
+          final name = fallback.isEmpty ? widget.user.email : fallback;
+          return Card(child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
+            CircleAvatar(radius: 32, backgroundImage: photo.startsWith('http') ? NetworkImage(photo) : null, child: photo.startsWith('http') ? null : Text(name[0].toUpperCase(), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
+            const SizedBox(width: 14),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)), Text(widget.user.email, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)), if ((data['phone'] ?? '').isNotEmpty) Text(data['phone']!, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12))])),
+            IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined)),
+          ])));
+        }),
+        const SizedBox(height: 14),
+        Card(child: SwitchListTile(value: widget.darkMode, onChanged: widget.onThemeChanged, secondary: const Icon(Icons.dark_mode_outlined), title: const Text('Dark theme'), subtitle: const Text('Switch between light and dark appearance'))),
+        const SizedBox(height: 14),
+        const Text('APP FEATURES', style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.bold)),
+        const _InfoTile(icon: Icons.verified_outlined, title: 'Official recruitment sources', subtitle: 'Job notices link to public recruitment websites. Always check the original notification.'),
+        const _InfoTile(icon: Icons.sync, title: 'Automatic updates', subtitle: 'The public feed is refreshed by a scheduled background scan every six hours.'),
+        const _InfoTile(icon: Icons.search, title: 'Search and categories', subtitle: 'Find notices by exam, department and recruitment category.'),
+        const _InfoTile(icon: Icons.bookmark_outline, title: 'Saved jobs', subtitle: 'Save notices locally on this device for quick access.'),
+        const _InfoTile(icon: Icons.picture_as_pdf_outlined, title: 'Official notification links', subtitle: 'Open the original notice or recruitment portal before applying.'),
+        const _InfoTile(icon: Icons.info_outline, title: 'About this app', subtitle: 'Sarkari Jobs is an independent information app. It is not affiliated with any government department, does not submit applications and does not guarantee recruitment or selection.'),
+        const _InfoTile(icon: Icons.privacy_tip_outlined, title: 'Privacy & terms', subtitle: 'Firebase handles account authentication. Profile phone and photo URL are stored locally on this device. Never share your password.'),
+        const SizedBox(height: 14),
+        OutlinedButton.icon(onPressed: widget.onSignOut, icon: const Icon(Icons.logout), label: const Text('Sign out')),
+        const SizedBox(height: 20),
+        Center(child: Text('Sarkari Jobs • Independent information service', style: TextStyle(color: cs.onSurfaceVariant, fontSize: 11))),
+      ]),
+    );
+  }
 }
 
 class _InfoTile extends StatelessWidget {
