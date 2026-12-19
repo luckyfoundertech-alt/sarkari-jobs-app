@@ -32,7 +32,8 @@ jobs:
       - name: Generate Android platform files
         run: flutter create --platforms=android --org com.luckyfoundertech --project-name sarkari_jobs .
       - name: Enable network access for official feed
-        run: sed -i '/<application/i\\    <uses-permission android:name="android.permission.INTERNET"/>' android/app/src/main/AndroidManifest.xml
+        run: |
+          python -c 'from pathlib import Path; p=Path("android/app/src/main/AndroidManifest.xml"); s=p.read_text(); s=s.replace("    <application", "    <uses-permission android:name=\"android.permission.INTERNET\" />\\n    <application", 1); p.write_text(s)'
       - name: Install Flutter dependencies
         run: flutter pub get
       - name: Format Dart
