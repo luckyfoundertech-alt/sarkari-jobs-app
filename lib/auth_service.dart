@@ -1,69 +1,140 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class AuthUser {
   final String email, displayName, localId, idToken;
-  const AuthUser({required this.email, required this.displayName, required this.localId, required this.idToken});
+  const AuthUser({
+    required this.email,
+    required this.displayName,
+    required this.localId,
+    required this.idToken,
+  });
 }
 
+/// Offline demo authentication. No network or third-party auth provider is used.
+/// Credentials are stored locally on this device; this is not production security.
 class AuthService {
-  static const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-  static const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
-  static const _tokenKey = 'auth_access_token', _emailKey = 'auth_email', _nameKey = 'auth_name', _idKey = 'auth_local_id';
-  static bool get configured => supabaseUrl.startsWith('https://') && supabaseAnonKey.isNotEmpty;
-  static Uri _uri(String path) => Uri.parse('${supabaseUrl.replaceFirst(RegExp(r'/+$'), '')}/auth/v1/$path');
-  static Map<String,String> _headers({String? token}) => {'Content-Type':'application/json','apikey':supabaseAnonKey,if(token != null && token.isNotEmpty) 'Authorization':'Bearer $token'};
-  static String _friendly(dynamic value) {
-    final s=value.toString(), l=value.toString().toLowerCase();
-    if(l.contains('user already registered')) return 'This email is already registered. Please sign in.';
-    if(l.contains('invalid login credentials')) return 'Email or password is incorrect.';
-    if(l.contains('password should be at least')) return 'Password must be at least 6 characters.';
-    if(l.contains('email not confirmed')) return 'Please verify your email using the confirmation link, then sign in.';
-    if(l.contains('rate limit')) return 'Too many attempts. Please try again later.';
-    if(l.contains('invalid email')) return 'Enter a valid email address.';
-    return s;
+  static const _tokenKey = 'demo_session_id';
+  static const _emailKey = 'demo_session_email';
+  static const _nameKey = 'demo_session_name';
+  static const _idKey = 'demo_session_user_id';
+  static const _usersKey = 'demo_local_users';
+
+  static Future<AuthUser> register(String name, String email, String password) async {
+    final p = await SharedPreferences.getInstance();
+    final normalizedEmail = email.trim().toLowerCase();
+    final users = _readUsers(p);
+    if (users.containsKey(normalizedEmail)) {
+      throw Exception('This email is already registered. Please sign in.');
+    }
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    users[normalizedEmail] = {
+      'name': name.trim(),
+      'password': password,
+      'id': id,
+    };
+    await p.setString(_usersKey, _encodeUsers(users));
+    final user = AuthUser(
+      email: normalizedEmail,
+      displayName: name.trim(),
+      localId: id,
+      idToken: 'local-demo-$id',
+    );
+    await _save(user);
+    await p.setString('profile_name', name.trim());
+    return user;
   }
-  static Future<Map<String,dynamic>> _post(String path, Map<String,dynamic> body, {String? token}) async {
-    if(!configured) throw Exception('Supabase config missing. Add SUPABASE_URL and SUPABASE_ANON_KEY to GitHub Actions secrets.');
-    final r=await http.post(_uri(path),headers:_headers(token:token),body:jsonEncode(body)).timeout(const Duration(seconds:25));
-    final decoded=r.body.isEmpty ? <String,dynamic>{} : jsonDecode(r.body);
-    final data=decoded is Map<String,dynamic> ? decoded : <String,dynamic>{};
-    if(r.statusCode<200 || r.statusCode>=300) throw Exception(_friendly(data['msg'] ?? data['message'] ?? data['error_description'] ?? data['error'] ?? 'Supabase authentication failed (${r.statusCode})'));
-    return data;
+
+  static Future<AuthUser> login(String email, String password) async {
+    final p = await SharedPreferences.getInstance();
+    final normalizedEmail = email.trim().toLowerCase();
+    final record = _readUsers(p)[normalizedEmail];
+    if (record == null || record['password'] != password) {
+      throw Exception('Email or password is incorrect. Register on this device first.');
+    }
+    final user = AuthUser(
+      email: normalizedEmail,
+      displayName: record['name'] ?? '',
+      localId: record['id'] ?? '',
+      idToken: 'local-demo-${record['id'] ?? ''}',
+    );
+    await _save(user);
+    return user;
   }
-  static AuthUser _from(Map<String,dynamic> data) {
-    final u=(data['user'] is Map ? data['user'] : data) as Map;
-    final m=(u['user_metadata'] is Map ? u['user_metadata'] : {}) as Map;
-    return AuthUser(email:(u['email']??'').toString(),displayName:(m['full_name']??m['name']??'').toString(),localId:(u['id']??'').toString(),idToken:(data['access_token']??'').toString());
+
+  static Future<void> resetPassword(String email) async {
+    final p = await SharedPreferences.getInstance();
+    final exists = _readUsers(p).containsKey(email.trim().toLowerCase());
+    if (!exists) throw Exception('No local account found for this email.');
+    throw Exception('Offline demo mode: email reset is unavailable. Create a new local account with another email.');
   }
-  static Future<Map<String,dynamic>> _put(String path, Map<String,dynamic> body, {String? token}) async {\n    if(!configured) throw Exception('Supabase config missing. Add SUPABASE_URL and SUPABASE_ANON_KEY to GitHub Actions secrets.');\n    final r=await http.put(_uri(path),headers:_headers(token:token),body:jsonEncode(body)).timeout(const Duration(seconds:25));\n    final decoded=r.body.isEmpty ? <String,dynamic>{} : jsonDecode(r.body);\n    final data=decoded is Map<String,dynamic> ? decoded : <String,dynamic>{};\n    if(r.statusCode<200 || r.statusCode>=300) throw Exception(_friendly(data['msg'] ?? data['message'] ?? data['error_description'] ?? data['error'] ?? 'Supabase profile update failed (${r.statusCode})'));\n    return data;\n  }\n  static Future<AuthUser> register(String name,String email,String password) async {
-    final d=await _post('signup',{'email':email.trim(),'password':password,'data':{'full_name':name.trim()}});
-    final u=_from(d);
-    if(u.idToken.isEmpty) throw Exception('Account created. Check your email and confirm it before signing in.');
-    await _save(u); return u;
+
+  static Map<String, Map<String, String>> _readUsers(SharedPreferences p) {
+    final raw = p.getString(_usersKey);
+    if (raw == null || raw.isEmpty) return {};
+    // Store each account as separate preferences to avoid external dependencies.
+    final result = <String, Map<String, String>>{};
+    for (final key in p.getKeys().where((k) => k.startsWith('demo_user_'))) {
+      final email = key.substring('demo_user_'.length);
+      final value = p.getString(key);
+      if (value == null) continue;
+      final parts = value.split('|');
+      if (parts.length >= 3) {
+        result[email] = {'name': parts[0], 'password': parts[1], 'id': parts.sublist(2).join('|')};
+      }
+    }
+    return result;
   }
-  static Future<AuthUser> login(String email,String password) async {
-    final d=await _post('token?grant_type=password',{'email':email.trim(),'password':password});
-    final u=_from(d); if(u.idToken.isEmpty) throw Exception('Supabase did not return an access token. Check Auth settings.');
-    await _save(u); return u;
+
+  static String _encodeUsers(Map<String, Map<String, String>> users) => users.keys.join(',');
+
+  static Future<void> _save(AuthUser user) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_tokenKey, user.idToken);
+    await p.setString(_emailKey, user.email);
+    await p.setString(_nameKey, user.displayName);
+    await p.setString(_idKey, user.localId);
+    await p.setString('demo_user_${user.email}', '${user.displayName.replaceAll('|', ' ')}|${_readUsers(p)[user.email]?['password'] ?? ''}|${user.localId}');
   }
-  static Future<void> resetPassword(String email) async { await _post('recover',{'email':email.trim()}); }
-  static Future<void> _save(AuthUser u) async {
-    final p=await SharedPreferences.getInstance(); await p.setString(_tokenKey,u.idToken); await p.setString(_emailKey,u.email); await p.setString(_nameKey,u.displayName); await p.setString(_idKey,u.localId);
-  }
+
   static Future<AuthUser?> currentUser() async {
-    final p=await SharedPreferences.getInstance(), token=p.getString(_tokenKey); if(token==null||token.isEmpty) return null;
-    try { final r=await http.get(_uri('user'),headers:_headers(token:token)).timeout(const Duration(seconds:15)); if(r.statusCode==200){final u=jsonDecode(r.body) as Map<String,dynamic>; final m=(u['user_metadata'] is Map ? u['user_metadata'] : {}) as Map; final x=AuthUser(email:(u['email']??'').toString(),displayName:(m['full_name']??p.getString(_nameKey)??'').toString(),localId:(u['id']??'').toString(),idToken:token); await p.setString(_emailKey,x.email); await p.setString(_nameKey,x.displayName); await p.setString(_idKey,x.localId); return x;} } catch(_) {}
-    await signOut(); return null;
+    final p = await SharedPreferences.getInstance();
+    final token = p.getString(_tokenKey);
+    final email = p.getString(_emailKey);
+    if (token == null || email == null || !token.startsWith('local-demo-')) return null;
+    return AuthUser(
+      email: email,
+      displayName: p.getString(_nameKey) ?? '',
+      localId: p.getString(_idKey) ?? '',
+      idToken: token,
+    );
   }
+
   static Future<void> signOut() async {
-    final p=await SharedPreferences.getInstance(), token=p.getString(_tokenKey); if(configured&&token!=null&&token.isNotEmpty){try{await http.post(_uri('logout'),headers:_headers(token:token)).timeout(const Duration(seconds:10));}catch(_){}}
-    for(final k in [_tokenKey,_emailKey,_nameKey,_idKey]){await p.remove(k);}
+    final p = await SharedPreferences.getInstance();
+    for (final key in [_tokenKey, _emailKey, _nameKey, _idKey]) {
+      await p.remove(key);
+    }
   }
-  static Future<void> saveProfile({required String name,required String phone,String? photoUrl}) async {
-    final p=await SharedPreferences.getInstance(); await p.setString('profile_name',name); await p.setString('profile_phone',phone); if(photoUrl!=null) await p.setString('profile_photo',photoUrl);
-    final token=p.getString(_tokenKey); if(configured&&token!=null&&token.isNotEmpty){await _put('user',{'data':{'full_name':name,'phone':phone,if(photoUrl!=null)'avatar_url':photoUrl}},token:token);}
+
+  static Future<void> saveProfile({
+    required String name,
+    required String phone,
+    String? photoUrl,
+  }) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setString('profile_name', name);
+    await p.setString('profile_phone', phone);
+    if (photoUrl != null) await p.setString('profile_photo', photoUrl);
+    final email = p.getString(_emailKey);
+    if (email != null) await p.setString(_nameKey, name);
   }
-  static Future<Map<String,String>> profile() async { final p=await SharedPreferences.getInstance(); return {'name':p.getString('profile_name')??p.getString(_nameKey)??'','phone':p.getString('profile_phone')??'','photo':p.getString('profile_photo')??''}; }
+
+  static Future<Map<String, String>> profile() async {
+    final p = await SharedPreferences.getInstance();
+    return {
+      'name': p.getString('profile_name') ?? p.getString(_nameKey) ?? '',
+      'phone': p.getString('profile_phone') ?? '',
+      'photo': p.getString('profile_photo') ?? '',
+    };
+  }
 }
