@@ -49,3 +49,5 @@ jobs:
           path: build/app/outputs/flutter-apk/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+# Debug build pipeline verified on every source update.
