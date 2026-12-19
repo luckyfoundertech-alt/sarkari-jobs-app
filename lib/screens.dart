@@ -76,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     )),
                     IconButton(onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
                     const SizedBox(width: 4),
-                    FutureBuilder<Map<String, String>>(future: AuthService.profile(), builder: (context, snapshot) { final photo = snapshot.data?['photo'] ?? ''; final letter = widget.user.displayName.isNotEmpty ? widget.user.displayName[0] : widget.user.email[0]; return InkWell(onTap: widget.onProfile, borderRadius: BorderRadius.circular(30), child: CircleAvatar(radius: 21, backgroundImage: _profileImage(photo), child: _profileImage(photo) != null ? null : Text(letter.toUpperCase())); }),
+                    FutureBuilder<Map<String, String>>(future: AuthService.profile(), builder: (context, snapshot) { final photo = snapshot.data?['photo'] ?? ''; final letter = widget.user.displayName.isNotEmpty ? widget.user.displayName[0] : widget.user.email[0]; return InkWell(onTap: widget.onProfile, borderRadius: BorderRadius.circular(30), child: CircleAvatar(radius: 21, backgroundImage: _profileImage(photo), child: _profileImage(photo) != null ? null : Text(letter.toUpperCase()))); }),
                   ]),
                   const SizedBox(height: 22),
                   const Text('Find your next', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: ink)),
