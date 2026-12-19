@@ -306,7 +306,7 @@ class JobDetailsScreen extends StatelessWidget {
       const SizedBox(height: 8),
       _detail('Official source', job.sourceName),
       const SizedBox(height: 14),
-      FilledButton.icon(onPressed: () => _open(context, job.applyUrl), icon: const Icon(Icons.open_in_new), label: const Text('Apply / official portal')),
+      FilledButton.icon(onPressed: () => _open(context, job.applyUrl.isNotEmpty ? job.applyUrl : job.notificationUrl), icon: const Icon(Icons.open_in_new), label: Text(job.applyUrl.isNotEmpty ? 'Apply online' : 'Open official notice')),
       OutlinedButton.icon(onPressed: () => _open(context, job.notificationUrl), icon: const Icon(Icons.picture_as_pdf_outlined), label: const Text('Open notification')),
       TextButton.icon(onPressed: () => _open(context, job.officialUrl), icon: const Icon(Icons.verified_outlined), label: const Text('Visit source website')),
     ]),
@@ -360,7 +360,7 @@ class UpdatesScreen extends StatelessWidget {
             itemBuilder: (context, index) {
               final job = updates[index];
               return Card(
-                color: Colors.white, elevation: 0,
+                color: Theme.of(context).colorScheme.surface, elevation: 0,
                 child: ListTile(
                   leading: const CircleAvatar(backgroundColor: Color(0xFFEAF0F8), child: Icon(Icons.notifications_active_outlined, color: ink)),
                   title: Text(job.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
