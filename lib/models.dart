@@ -50,7 +50,7 @@ class Job {
     vacancies: _str(json['vacancies'], 'Not extracted — verify PDF'),
     salary: _str(json['salary'], 'See official notification'),
     description: _str(json['description']),
-    applyUrl: _str(json['applyUrl'], _str(json['officialUrl'])),
+    applyUrl: _str(json['applyUrl'], ''),
     notificationUrl: _str(json['notificationUrl'], _str(json['officialUrl'])),
     ageLimit: _str(json['ageLimit'], 'See official notification'),
     fee: _str(json['fee'], 'See official notification'),
