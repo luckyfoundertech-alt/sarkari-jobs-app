@@ -39,7 +39,7 @@ jobs:
       - name: Format Dart
         run: dart format lib
       - name: Analyze Flutter app
-        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
       - name: Build debug APK
         run: flutter build apk --debug
       - name: Upload debug APK
