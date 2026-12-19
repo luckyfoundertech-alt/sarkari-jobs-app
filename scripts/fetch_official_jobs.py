@@ -24,9 +24,31 @@ SOURCES = [
  {"name":"TNPSC","category":"State Jobs","url":"https://www.tnpsc.gov.in/"},
  {"name":"BPSC","category":"State Jobs","url":"https://bpsc.bihar.gov.in/"},
  {"name":"UPPSC","category":"State Jobs","url":"https://uppsc.up.nic.in/"},
+
+ {"name":"Haryana Public Service Commission","category":"State Jobs","url":"https://hpsc.gov.in/"},
+ {"name":"Madhya Pradesh Public Service Commission","category":"State Jobs","url":"https://mppsc.mp.gov.in/"},
+ {"name":"Maharashtra Public Service Commission","category":"State Jobs","url":"https://mpsc.gov.in/"},
+ {"name":"Odisha Public Service Commission","category":"State Jobs","url":"https://opsc.gov.in/"},
+ {"name":"Assam Public Service Commission","category":"State Jobs","url":"https://apsc.nic.in/"},
+ {"name":"Kerala Public Service Commission","category":"State Jobs","url":"https://www.keralapsc.gov.in/"},
+ {"name":"Karnataka Public Service Commission","category":"State Jobs","url":"https://kpsc.kar.nic.in/"},
+ {"name":"Uttarakhand Public Service Commission","category":"State Jobs","url":"https://psc.uk.gov.in/"},
+ {"name":"Jharkhand Public Service Commission","category":"State Jobs","url":"https://jpsc.gov.in/"},
+ {"name":"Rajasthan Public Service Commission","category":"State Jobs","url":"https://rpsc.rajasthan.gov.in/"},
+ {"name":"Gujarat Public Service Commission","category":"State Jobs","url":"https://gpsc.gujarat.gov.in/"},
+ {"name":"Himachal Pradesh Public Service Commission","category":"State Jobs","url":"https://hppsc.hp.gov.in/"},
+ {"name":"Punjab Subordinate Services Selection Board","category":"State Jobs","url":"https://sssb.punjab.gov.in/"},
+ {"name":"Delhi Subordinate Services Selection Board","category":"State Jobs","url":"https://dsssb.delhi.gov.in/"},
+ {"name":"Airport Authority of India Careers","category":"Central Jobs","url":"https://www.aai.aero/en/careers"},
+ {"name":"Food Corporation of India","category":"Central Jobs","url":"https://fci.gov.in/"},
+ {"name":"India Post Recruitment","category":"Central Jobs","url":"https://indiapost.gov.in/"},
+ {"name":"DRDO Recruitment","category":"Central Jobs","url":"https://www.drdo.gov.in/drdo/careers"},
+ {"name":"ISRO Careers","category":"Central Jobs","url":"https://www.isro.gov.in/Career.html"},
+ {"name":"AIIMS Exams","category":"Medical","url":"https://aiimsexams.ac.in/"},
+ {"name":"National Testing Agency","category":"Central Jobs","url":"https://nta.ac.in/Recruitment"},
 ]
-TERMS = re.compile(r"recruit|vacanc|career|advertisement|notification|employment|apply online|job|selection post|exam notice|engagement", re.I)
-EXCLUDE = re.compile(r"result|admit card|answer key|syllabus|tender|quotation|press release|annual report", re.I)
+TERMS = re.compile(r"recruitment|recruiting|vacanc(?:y|ies)|career|advertisement|notification for|apply online|online application|selection post|engagement of|walk.?in interview", re.I)
+EXCLUDE = re.compile(r"result|score|marks|admit card|answer key|syllabus|tender|quotation|press release|annual report|exam date|exam city|response sheet|cut.?off|provisional answer", re.I)
 class Anchors(HTMLParser):
  def __init__(self):
   super().__init__(); self.href=None; self.buf=[]; self.items=[]
@@ -60,7 +82,7 @@ def main():
    html=fetch(src["url"]); parser=Anchors(); parser.feed(html)
    added=0
    for href,label in parser.items:
-    title=re.sub(r"\\s+"," ",label).strip(" -|:•")
+    title=re.sub(r"\s+"," ",label).strip(" -|:•")
     if len(title)<9 or len(title)>180 or not TERMS.search(title) or EXCLUDE.search(title): continue
     link=urljoin(src["url"],href)
     if not allowed(link,src["url"]): continue
@@ -71,7 +93,7 @@ def main():
       "qualification":"See official notification","location":"See official notification",
       "lastDate":"See official notification","vacancies":"See official notification",
       "salary":"See official notification","description":"Recruitment link discovered on the recruiting body's official website. Open the original notice to verify eligibility, dates, vacancies and fees.",
-      "applyUrl":src["url"],"notificationUrl":link,"ageLimit":"See official notification",
+      "applyUrl":link if re.search(r"apply|registration|online.?application", title + " " + urlparse(link).path, re.I) else "","notificationUrl":link,"ageLimit":"See official notification",
       "fee":"See official notification","status":"Check official notice","sourceName":src["name"],
       "officialUrl":src["url"],"isOfficialSource":True}
     added+=1
