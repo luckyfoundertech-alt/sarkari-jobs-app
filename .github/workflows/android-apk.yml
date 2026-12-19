@@ -41,7 +41,9 @@ jobs:
       - name: Analyze Flutter app
         run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
       - name: Build debug APK
-        run: flutter build apk --debug
+        env:
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+        run: flutter build apk --debug --dart-define=FIREBASE_API_KEY=$FIREBASE_API_KEY
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
