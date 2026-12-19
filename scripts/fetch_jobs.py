@@ -33,14 +33,14 @@ def parse_date(s):
 def extract(label, text, pattern, default="Not specified in extracted text"):
     m=re.search(pattern, text, re.I|re.S)
     return norm(m.group(1))[:180] if m else default
-def safe_fetch(url, timeout=14):
+def safe_fetch(url, timeout=8):
     r=requests.get(url,headers=HEADERS,timeout=timeout)
     r.raise_for_status()
     if len(r.content)>12_000_000: raise ValueError("response too large")
     return r
 def pdf_text(url):
     try:
-        r=safe_fetch(url,18)
+        r=safe_fetch(url,10)
         if "pdf" not in r.headers.get("content-type","").lower() and not url.lower().endswith(".pdf"):
             return ""
         import fitz
@@ -68,7 +68,7 @@ def main():
                 if href.startswith(("javascript:","mailto:")): continue
                 candidates.append((title,href))
             seen=set()
-            for title,url in candidates[:10]:
+            for title,url in candidates[:5]:
                 key=url.split("#")[0]
                 if key in seen: continue
                 seen.add(key)
