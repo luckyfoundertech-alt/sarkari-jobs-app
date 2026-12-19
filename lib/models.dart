@@ -17,6 +17,9 @@ class Job {
   final String sourceName;
   final String officialUrl;
   final bool isOfficialSource;
+  final int verifiedFields;
+  final String extractionType;
+  final String noticeDate;
 
   const Job({
     required this.id,
@@ -37,6 +40,9 @@ class Job {
     required this.sourceName,
     required this.officialUrl,
     required this.isOfficialSource,
+    required this.verifiedFields,
+    required this.extractionType,
+    required this.noticeDate,
   });
 
   factory Job.fromJson(Map<String, dynamic> json) => Job(
@@ -58,6 +64,9 @@ class Job {
     sourceName: _str(json['sourceName'], _str(json['organization'])),
     officialUrl: _str(json['officialUrl']),
     isOfficialSource: json['isOfficialSource'] == true,
+    verifiedFields: (json['verifiedFields'] as num?)?.toInt() ?? 0,
+    extractionType: _str(json['extractionType'], 'notice_link'),
+    noticeDate: _str(json['noticeDate'], 'Not extracted'),
   );
 
   static String _str(dynamic value, [String fallback = 'Not specified']) {
