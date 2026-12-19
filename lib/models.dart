@@ -66,4 +66,4 @@ class Job {
   }
 }
 
-const categories = ['All', 'SSC', 'UPSC', 'Railway', 'Banking', 'State Jobs'];
+const categories = ['All', 'SSC', 'UPSC', 'Railway', 'Banking', 'State Jobs', 'Central Jobs', 'Medical'];
