@@ -288,6 +288,8 @@ class JobDetailsScreen extends StatelessWidget {
       ),
       const SizedBox(height: 18),
       _detail('Notice status', job.status),
+      _detail('Notice date', job.noticeDate),
+      _detail('Details extracted', '${job.verifiedFields}/7 fields • ${job.extractionType.replaceAll('_', ' ')}'),
       _detail('Vacancies', job.vacancies),
       _detail('Qualification', job.qualification),
       _detail('Age limit', job.ageLimit),
@@ -377,10 +379,8 @@ class UpdatesScreen extends StatelessWidget {
 
 class ProfileScreen extends StatefulWidget {
   final AuthUser user;
-  final bool darkMode;
-  final ValueChanged<bool> onThemeChanged;
   final Future<void> Function() onSignOut;
-  const ProfileScreen({super.key, required this.user, required this.darkMode, required this.onThemeChanged, required this.onSignOut});
+  const ProfileScreen({super.key, required this.user, required this.onSignOut});
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -451,8 +451,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ])));
         }),
         const SizedBox(height: 14),
-        Card(child: SwitchListTile(value: widget.darkMode, onChanged: widget.onThemeChanged, secondary: const Icon(Icons.dark_mode_outlined), title: const Text('Dark theme'), subtitle: const Text('Switch between light and dark appearance'))),
-        const SizedBox(height: 14),
         const Text('APP FEATURES', style: TextStyle(fontSize: 11, letterSpacing: 1.2, fontWeight: FontWeight.bold)),
         const _InfoTile(icon: Icons.verified_outlined, title: 'Official recruitment sources', subtitle: 'Job notices link to public recruitment websites. Always check the original notification.'),
         const _InfoTile(icon: Icons.sync, title: 'Automatic updates', subtitle: 'The public feed is refreshed by a scheduled background scan every six hours.'),
@@ -460,7 +458,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const _InfoTile(icon: Icons.bookmark_outline, title: 'Saved jobs', subtitle: 'Save notices locally on this device for quick access.'),
         const _InfoTile(icon: Icons.picture_as_pdf_outlined, title: 'Official notification links', subtitle: 'Open the original notice or recruitment portal before applying.'),
         const _InfoTile(icon: Icons.info_outline, title: 'About this app', subtitle: 'Sarkari Jobs is an independent information app. It is not affiliated with any government department, does not submit applications and does not guarantee recruitment or selection.'),
-        const _InfoTile(icon: Icons.privacy_tip_outlined, title: 'Privacy & terms', subtitle: 'Firebase handles account authentication. Profile phone and photo URL are stored locally on this device. Never share your password.'),
+        const _InfoTile(icon: Icons.privacy_tip_outlined, title: 'Privacy & terms', subtitle: 'Demo login is stored locally on this device. Profile phone and photo are stored locally. Never share your password.'),
         const SizedBox(height: 14),
         OutlinedButton.icon(onPressed: widget.onSignOut, icon: const Icon(Icons.logout), label: const Text('Sign out')),
         const SizedBox(height: 20),
