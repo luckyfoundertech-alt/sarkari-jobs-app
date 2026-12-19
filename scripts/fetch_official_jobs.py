@@ -29,7 +29,6 @@ SOURCES = [
 ("AAI","Central Jobs","https://www.aai.aero/en/careers"),("FCI","Central Jobs","https://fci.gov.in/"),
 ("India Post","Central Jobs","https://indiapost.gov.in/"),("DRDO","Central Jobs","https://www.drdo.gov.in/drdo/careers"),
 ("ISRO","Central Jobs","https://www.isro.gov.in/Career.html"),("AIIMS Exams","Medical","https://aiimsexams.ac.in/"),
-("NTA Recruitment","Central Jobs","https://nta.ac.in/Recruitment"),
 ]
 JOB_WORDS = re.compile(r"recruit|vacan|career|advert|notification|apply|application|appointment|engagement|walk.?in|भर्ती|रिक्ति|विज्ञापन|नियुक्ति", re.I)
 BAD_WORDS = re.compile(r"result|admit.?card|answer.?key|syllabus|tender|press.?release|annual.?report|exam.?date|cut.?off|scheme|quotation|purchase|license|licence|corrigendum.*result", re.I)
