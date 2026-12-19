@@ -1,110 +1,97 @@
 #!/usr/bin/env python3
-"""Conservative crawler for recruitment links published on allow-listed official sites."""
-import json, re, hashlib, time
-from datetime import datetime, timezone
+"""Official recruitment notice crawler with PDF text extraction."""
+import hashlib,json,re,time
+from datetime import datetime,timezone,date
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlparse
-from urllib.request import Request, urlopen
-
-SOURCES = [
- {"name":"Staff Selection Commission","category":"SSC","url":"https://ssc.gov.in/"},
- {"name":"Union Public Service Commission","category":"UPSC","url":"https://upsc.gov.in/"},
- {"name":"Railway Recruitment Boards","category":"Railway","url":"https://rrb.indianrailways.gov.in/"},
- {"name":"Railway Recruitment Applications","category":"Railway","url":"https://www.rrbapply.gov.in/"},
- {"name":"Institute of Banking Personnel Selection","category":"Banking","url":"https://www.ibps.in/"},
- {"name":"State Bank of India Careers","category":"Banking","url":"https://sbi.bank.in/web/careers/current-openings"},
- {"name":"Reserve Bank of India Opportunities","category":"Banking","url":"https://opportunities.rbi.org.in/scripts/vacancies.aspx"},
- {"name":"Chhattisgarh Public Service Commission","category":"State Jobs","url":"https://psc.cg.gov.in/"},
- {"name":"Chhattisgarh Vyapam","category":"State Jobs","url":"https://vyapam.cgstate.gov.in/"},
- {"name":"Employment News","category":"State Jobs","url":"https://employmentnews.gov.in/"},
- {"name":"National Career Service","category":"State Jobs","url":"https://www.ncs.gov.in/"},
- {"name":"NABARD Careers","category":"Banking","url":"https://www.nabard.org/careers-notices1.aspx?cid=693&id=26"},
- {"name":"SEBI Vacancies","category":"Banking","url":"https://www.sebi.gov.in/sebiweb/about/AboutAction.do?doVacancies=yes"},
- {"name":"UPSSSC","category":"State Jobs","url":"https://upsssc.gov.in/"},
- {"name":"TNPSC","category":"State Jobs","url":"https://www.tnpsc.gov.in/"},
- {"name":"BPSC","category":"State Jobs","url":"https://bpsc.bihar.gov.in/"},
- {"name":"UPPSC","category":"State Jobs","url":"https://uppsc.up.nic.in/"},
-
- {"name":"Haryana Public Service Commission","category":"State Jobs","url":"https://hpsc.gov.in/"},
- {"name":"Madhya Pradesh Public Service Commission","category":"State Jobs","url":"https://mppsc.mp.gov.in/"},
- {"name":"Maharashtra Public Service Commission","category":"State Jobs","url":"https://mpsc.gov.in/"},
- {"name":"Odisha Public Service Commission","category":"State Jobs","url":"https://opsc.gov.in/"},
- {"name":"Assam Public Service Commission","category":"State Jobs","url":"https://apsc.nic.in/"},
- {"name":"Kerala Public Service Commission","category":"State Jobs","url":"https://www.keralapsc.gov.in/"},
- {"name":"Karnataka Public Service Commission","category":"State Jobs","url":"https://kpsc.kar.nic.in/"},
- {"name":"Uttarakhand Public Service Commission","category":"State Jobs","url":"https://psc.uk.gov.in/"},
- {"name":"Jharkhand Public Service Commission","category":"State Jobs","url":"https://jpsc.gov.in/"},
- {"name":"Rajasthan Public Service Commission","category":"State Jobs","url":"https://rpsc.rajasthan.gov.in/"},
- {"name":"Gujarat Public Service Commission","category":"State Jobs","url":"https://gpsc.gujarat.gov.in/"},
- {"name":"Himachal Pradesh Public Service Commission","category":"State Jobs","url":"https://hppsc.hp.gov.in/"},
- {"name":"Punjab Subordinate Services Selection Board","category":"State Jobs","url":"https://sssb.punjab.gov.in/"},
- {"name":"Delhi Subordinate Services Selection Board","category":"State Jobs","url":"https://dsssb.delhi.gov.in/"},
- {"name":"Airport Authority of India Careers","category":"Central Jobs","url":"https://www.aai.aero/en/careers"},
- {"name":"Food Corporation of India","category":"Central Jobs","url":"https://fci.gov.in/"},
- {"name":"India Post Recruitment","category":"Central Jobs","url":"https://indiapost.gov.in/"},
- {"name":"DRDO Recruitment","category":"Central Jobs","url":"https://www.drdo.gov.in/drdo/careers"},
- {"name":"ISRO Careers","category":"Central Jobs","url":"https://www.isro.gov.in/Career.html"},
- {"name":"AIIMS Exams","category":"Medical","url":"https://aiimsexams.ac.in/"},
- {"name":"National Testing Agency","category":"Central Jobs","url":"https://nta.ac.in/Recruitment"},
-]
-TERMS = re.compile(r"recruitment|recruiting|vacanc(?:y|ies)|career|advertisement|notification for|apply online|online application|selection post|engagement of|walk.?in interview", re.I)
-EXCLUDE = re.compile(r"result|score|marks|admit card|answer key|syllabus|tender|quotation|press release|annual report|exam date|exam city|response sheet|cut.?off|provisional answer", re.I)
-class Anchors(HTMLParser):
- def __init__(self):
-  super().__init__(); self.href=None; self.buf=[]; self.items=[]
- def handle_starttag(self, tag, attrs):
-  if tag.lower()=="a":
-   self.href=dict(attrs).get("href"); self.buf=[]
- def handle_data(self, data):
-  if self.href is not None: self.buf.append(data)
- def handle_endtag(self, tag):
-  if tag.lower()=="a" and self.href is not None:
-   self.items.append((self.href," ".join(" ".join(self.buf).split())))
-   self.href=None; self.buf=[]
-
-def allowed(url, root):
- p=urlparse(url); base=urlparse(root)
- host=(p.hostname or "").lower(); root_host=(base.hostname or "").lower()
- return p.scheme in ("http","https") and (host==root_host or host.endswith("."+root_host))
-
-def fetch(url):
- req=Request(url,headers={"User-Agent":"SarkariJobsResearchBot/1.0 (public recruitment link index)","Accept":"text/html,application/xhtml+xml"})
- with urlopen(req,timeout=18) as r:
-  if r.status!=200: return ""
-  data=r.read(2_500_000)
-  return data.decode(r.headers.get_content_charset() or "utf-8","replace")
-
+from urllib.parse import urljoin,urlparse,urldefrag
+from urllib.request import Request,urlopen
+from io import BytesIO
+try:
+ from pypdf import PdfReader
+except ImportError: PdfReader=None
+SOURCES=[
+("SSC","SSC","https://ssc.gov.in/"),("UPSC","UPSC","https://upsc.gov.in/"),
+("Railway Recruitment Boards","Railway","https://rrbcdg.gov.in/"),
+("RRB Apply","Railway","https://www.rrbapply.gov.in/"),("IBPS","Banking","https://www.ibps.in/"),
+("SBI Careers","Banking","https://sbi.bank.in/web/careers/current-openings"),
+("RBI Opportunities","Banking","https://opportunities.rbi.org.in/scripts/vacancies.aspx"),
+("CGPSC","State Jobs","https://psc.cg.gov.in/"),("CG Vyapam","State Jobs","https://vyapam.cgstate.gov.in/"),
+("Employment News","Central Jobs","https://employmentnews.gov.in/"),
+("NABARD","Banking","https://www.nabard.org/careers-notices1.aspx?cid=693&id=26"),
+("SEBI","Banking","https://www.sebi.gov.in/sebiweb/about/AboutAction.do?doVacancies=yes"),
+("UPSSSC","State Jobs","https://upsssc.gov.in/"),("TNPSC","State Jobs","https://www.tnpsc.gov.in/"),
+("BPSC","State Jobs","https://bpsc.bihar.gov.in/"),("UPPSC","State Jobs","https://uppsc.up.nic.in/"),
+("HPSC","State Jobs","https://hpsc.gov.in/"),("MPPSC","State Jobs","https://mppsc.mp.gov.in/"),
+("MPSC","State Jobs","https://mpsc.gov.in/"),("OPSC","State Jobs","https://opsc.gov.in/"),
+("Kerala PSC","State Jobs","https://www.keralapsc.gov.in/"),("JPSC","State Jobs","https://jpsc.gov.in/"),
+("RPSC","State Jobs","https://rpsc.rajasthan.gov.in/"),("DSSSB","State Jobs","https://dsssb.delhi.gov.in/"),
+("AAI","Central Jobs","https://www.aai.aero/en/careers"),("FCI","Central Jobs","https://fci.gov.in/"),
+("India Post","Central Jobs","https://indiapost.gov.in/"),("DRDO","Central Jobs","https://www.drdo.gov.in/drdo/careers"),
+("ISRO","Central Jobs","https://www.isro.gov.in/Career.html"),("AIIMS","Medical","https://aiimsexams.ac.in/"),
+("NTA","Central Jobs","https://nta.ac.in/Recruitment")]
+RE=re.compile(r"recruit|vacanc|career|advertisement|notification|apply online|application form|walk.?in|भर्ती|रिक्ति|विज्ञापन",re.I)
+BAD=re.compile(r"result|admit.?card|answer.?key|syllabus|tender|press.?release|annual.?report|exam.?date|cut.?off|career.?center|scheme",re.I)
+class Links(HTMLParser):
+ def __init__(self): super().__init__(); self.href=None; self.buf=[]; self.rows=[]
+ def handle_starttag(self,t,a):
+  if t=="a": self.href=dict(a).get("href"); self.buf=[]
+ def handle_data(self,d):
+  if self.href is not None:self.buf.append(d)
+ def handle_endtag(self,t):
+  if t=="a" and self.href is not None:self.rows.append((self.href," ".join(" ".join(self.buf).split())));self.href=None
+def get(url,limit=5000000):
+ q=Request(url,headers={"User-Agent":"Mozilla/5.0 (compatible; SarkariJobsNoticeBot/2.0)","Accept":"text/html,application/pdf,*/*"})
+ with urlopen(q,timeout=20) as r:return r.read(limit),r.headers.get("Content-Type","").lower(),r.geturl()
+def textpdf(url):
+ if not PdfReader:return ""
+ try:
+  b,ct,_=get(url)
+  if b[:4]!=b"%PDF" and "pdf" not in ct:return ""
+  return re.sub(r"\s+"," "," ".join((p.extract_text() or "") for p in PdfReader(BytesIO(b),strict=False).pages[:20]))[:40000]
+ except Exception:return ""
+def field(patterns,body):
+ for p in patterns:
+  m=re.search(p,body,re.I)
+  if m:
+   v=re.sub(r"\s+"," ",m.group(1)).strip(" :-,;.")
+   if v and len(v)<180:return v
+ return "See official notification"
+def parse(body,title,url):
+ vacancy=field([r"(?:total\s+(?:number\s+of\s+)?vacanc(?:y|ies)|no\.?\s+of\s+vacanc(?:y|ies)|vacanc(?:y|ies)\s*[:：-])\s*(?:is|are)?\s*([\d,]+(?:\s+posts?)?)",r"(?:कुल\s+रिक्तियां?|पदों?\s+की\s+कुल\s+संख्या)\s*[:：-]?\s*([\d,]+)"],body)
+ last=field([r"(?:last\s+date(?:\s+for\s+(?:submission|receipt|apply))?|closing\s+date|last\s+date\s+to\s+apply)\s*[:：-]?\s*([0-3]?\d[./-][01]?\d[./-]20\d{2}|\d{1,2}\s+[A-Za-z]+\s+20\d{2})"],body)
+ age=field([r"(?:age\s+limit|age\s+as\s+on)\s*[:：-]?\s*([^.;]{3,100})"],body)
+ fee=field([r"(?:application\s+fee|examination\s+fee)\s*[:：-]?\s*([^.;]{3,100})"],body)
+ salary=field([r"(?:pay\s+scale|pay\s+level|salary|remuneration)\s*[:：-]?\s*([^.;]{3,120})"],body)
+ qual=field([r"(?:educational\s+qualification|essential\s+qualification|minimum\s+qualification)\s*[:：-]?\s*([^.;]{8,180})"],body)
+ loc=field([r"(?:place\s+of\s+posting|job\s+location|posting\s+at)\s*[:：-]?\s*([^.;]{3,100})"],body)
+ status="Check official notice"; m=re.search(r"(\d{1,2})[./-](\d{1,2})[./-](20\d{2})",last)
+ if m:
+  try:status="Open" if date(int(m.group(3)),int(m.group(2)),int(m.group(1)))>=datetime.now(timezone.utc).date() else "Closed"
+  except ValueError:pass
+ n=sum(x!="See official notification" for x in [vacancy,last,age,fee,salary,qual,loc])
+ summary=f"{title}. "+("Vacancies: "+vacancy+". " if vacancy!="See official notification" else "")+("Eligibility: "+qual+". " if qual!="See official notification" else "")+("Last date: "+last+". " if last!="See official notification" else "")+"Please read the complete official notification."
+ return {"vacancies":vacancy,"lastDate":last,"ageLimit":age,"fee":fee,"salary":salary,"qualification":qual,"location":loc,"status":status,"description":summary,"applyUrl":url if re.search(r"apply|registration|application",url,re.I) else "","verifiedFields":n,"extractionType":"pdf_text" if body else "notice_link"}
 def main():
- found={}
- health=[]
- for src in SOURCES:
+ jobs={};health=[]
+ for org,cat,root in SOURCES:
   try:
-   html=fetch(src["url"]); parser=Anchors(); parser.feed(html)
-   added=0
-   for href,label in parser.items:
-    title=re.sub(r"\s+"," ",label).strip(" -|:•")
-    if len(title)<9 or len(title)>180 or not TERMS.search(title) or EXCLUDE.search(title): continue
-    link=urljoin(src["url"],href)
-    if not allowed(link,src["url"]): continue
-    if link.rstrip("/") == src["url"].rstrip("/"): continue
-    if not (urlparse(link).path.lower().endswith(".pdf") or re.search(r"recruit|career|vacan|notice|advert|apply|job|tender",urlparse(link).path,re.I) or TERMS.search(title)): continue
-    key=hashlib.sha256((src["name"].lower()+"|"+re.sub(r"[^a-z0-9]","",title.lower())).encode()).hexdigest()[:18]
-    found[key]={"id":key,"title":title,"organization":src["name"],"category":src["category"],
-      "qualification":"See official notification","location":"See official notification",
-      "lastDate":"See official notification","vacancies":"See official notification",
-      "salary":"See official notification","description":"Recruitment link discovered on the recruiting body's official website. Open the original notice to verify eligibility, dates, vacancies and fees.",
-      "applyUrl":link if re.search(r"apply|registration|online.?application", title + " " + urlparse(link).path, re.I) else "","notificationUrl":link,"ageLimit":"See official notification",
-      "fee":"See official notification","status":"Check official notice","sourceName":src["name"],
-      "officialUrl":src["url"],"isOfficialSource":True}
-    added+=1
-   health.append({"source":src["name"],"status":"checked","links_found":added})
-  except Exception as e:
-   health.append({"source":src["name"],"status":"unavailable","reason":str(e)[:180]})
-  time.sleep(0.4)
- payload={"generatedAt":datetime.now(timezone.utc).isoformat(),"refreshHours":6,
-  "notice":"Only links discovered on allow-listed recruiting-body domains are listed. Dates, eligibility, fees and vacancies are not guessed; read the linked official notice.",
-  "sourceHealth":health,"jobs":list(found.values())}
- with open("data/jobs.json","w",encoding="utf-8") as f: json.dump(payload,f,ensure_ascii=False,indent=2)
- print("Official notice links indexed:",len(found))
- print("Sources checked:",len(health),"unavailable:",sum(x["status"]!="checked" for x in health))
-if __name__=="__main__": main()
+   raw,ct,base=get(root,3000000); html=raw.decode("utf-8","replace") if "html" in ct or b"<html" in raw[:1000].lower() else ""
+   p=Links();p.feed(html);seen=set();count=0
+   for href,label in p.rows:
+    title=" ".join(label.split()).strip(" -|:•");link=urldefrag(urljoin(base,href))[0];host=(urlparse(link).hostname or "").lower();rh=(urlparse(base).hostname or "").lower();path=urlparse(link).path.lower()
+    if len(title)<12 or len(title)>180 or not RE.search(title) or BAD.search(title):continue
+    if not (host==rh or host.endswith("."+rh)) or link in seen or link.rstrip("/") == base.rstrip("/"):continue
+    if not(path.endswith(".pdf") or re.search(r"recruit|career|vacan|notice|advert|apply|job|download",path)):continue
+    seen.add(link);body=textpdf(link) if path.endswith(".pdf") else ""
+    d=parse(body,title,link);key=hashlib.sha256((org+"|"+link).lower().encode()).hexdigest()[:18]
+    jobs[link]={"id":key,"title":title,"organization":org,"category":cat,**d,"notificationUrl":link,"sourceName":org,"officialUrl":root,"isOfficialSource":True}
+    count+=1
+    if count>=30:break
+   health.append({"source":org,"status":"checked","links_found":count})
+  except Exception as e:health.append({"source":org,"status":"unavailable","reason":str(e)[:150]})
+  time.sleep(.2)
+ result=sorted(jobs.values(),key=lambda j:(j["status"]=="Open",j["verifiedFields"]),reverse=True)
+ payload={"generatedAt":datetime.now(timezone.utc).isoformat(),"refreshHours":6,"notice":"Only official portal notices. Text-based PDFs are parsed; scanned PDFs and fields not found remain unverified. Missing details are never guessed.","sourceHealth":health,"jobs":result}
+ with open("data/jobs.json","w",encoding="utf-8") as f:json.dump(payload,f,ensure_ascii=False,indent=2)
+ print("Notices:",len(result),"PDF parsed:",sum(x["extractionType"]=="pdf_text" for x in result),"with extracted fields:",sum(x["verifiedFields"]>0 for x in result),"sources unavailable:",sum(x["status"]!="checked" for x in health))
+if __name__=="__main__":main()
