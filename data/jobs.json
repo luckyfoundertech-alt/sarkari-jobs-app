@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T09:35:36.388263+00:00",
+  "updatedAt": "2026-12-19T09:43:34.288660+00:00",
   "sourceCount": 6,
   "jobs": [
     {
@@ -23,7 +23,7 @@
       "officialUrl": "https://www.ibps.in/crp-updates/",
       "sourceName": "Institute of Banking Personnel Selection",
       "isOfficialSource": true,
-      "fetchedAt": "2026-12-19T09:35:36.388263+00:00"
+      "fetchedAt": "2026-12-19T09:43:34.288660+00:00"
     },
     {
       "id": "446bf4b525fc441572",
@@ -45,7 +45,7 @@
       "officialUrl": "https://www.ibps.in/crp-updates/",
       "sourceName": "Institute of Banking Personnel Selection",
       "isOfficialSource": true,
-      "fetchedAt": "2026-12-19T09:35:36.388263+00:00"
+      "fetchedAt": "2026-12-19T09:43:34.288660+00:00"
     },
     {
       "id": "9efb6ea343619f6cbb",
@@ -67,7 +67,7 @@
       "officialUrl": "https://www.ibps.in/crp-updates/",
       "sourceName": "Institute of Banking Personnel Selection",
       "isOfficialSource": true,
-      "fetchedAt": "2026-12-19T09:35:36.388263+00:00"
+      "fetchedAt": "2026-12-19T09:43:34.288660+00:00"
     },
     {
       "id": "bc923fbaf1869b1f18",
@@ -89,7 +89,7 @@
       "officialUrl": "https://www.ibps.in/crp-updates/",
       "sourceName": "Institute of Banking Personnel Selection",
       "isOfficialSource": true,
-      "fetchedAt": "2026-12-19T09:35:36.388263+00:00"
+      "fetchedAt": "2026-12-19T09:43:34.288660+00:00"
     }
   ]
 }
