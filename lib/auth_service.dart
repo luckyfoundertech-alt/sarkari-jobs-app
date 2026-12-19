@@ -37,7 +37,7 @@ class AuthService {
     final m=(u['user_metadata'] is Map ? u['user_metadata'] : {}) as Map;
     return AuthUser(email:(u['email']??'').toString(),displayName:(m['full_name']??m['name']??'').toString(),localId:(u['id']??'').toString(),idToken:(data['access_token']??'').toString());
   }
-  static Future<AuthUser> register(String name,String email,String password) async {
+  static Future<Map<String,dynamic>> _put(String path, Map<String,dynamic> body, {String? token}) async {\n    if(!configured) throw Exception('Supabase config missing. Add SUPABASE_URL and SUPABASE_ANON_KEY to GitHub Actions secrets.');\n    final r=await http.put(_uri(path),headers:_headers(token:token),body:jsonEncode(body)).timeout(const Duration(seconds:25));\n    final decoded=r.body.isEmpty ? <String,dynamic>{} : jsonDecode(r.body);\n    final data=decoded is Map<String,dynamic> ? decoded : <String,dynamic>{};\n    if(r.statusCode<200 || r.statusCode>=300) throw Exception(_friendly(data['msg'] ?? data['message'] ?? data['error_description'] ?? data['error'] ?? 'Supabase profile update failed (${r.statusCode})'));\n    return data;\n  }\n  static Future<AuthUser> register(String name,String email,String password) async {
     final d=await _post('signup',{'email':email.trim(),'password':password,'data':{'full_name':name.trim()}});
     final u=_from(d);
     if(u.idToken.isEmpty) throw Exception('Account created. Check your email and confirm it before signing in.');
@@ -63,7 +63,7 @@ class AuthService {
   }
   static Future<void> saveProfile({required String name,required String phone,String? photoUrl}) async {
     final p=await SharedPreferences.getInstance(); await p.setString('profile_name',name); await p.setString('profile_phone',phone); if(photoUrl!=null) await p.setString('profile_photo',photoUrl);
-    final token=p.getString(_tokenKey); if(configured&&token!=null&&token.isNotEmpty){await _post('user',{'data':{'full_name':name,'phone':phone,if(photoUrl!=null)'avatar_url':photoUrl}},token:token);}
+    final token=p.getString(_tokenKey); if(configured&&token!=null&&token.isNotEmpty){await _put('user',{'data':{'full_name':name,'phone':phone,if(photoUrl!=null)'avatar_url':photoUrl}},token:token);}
   }
   static Future<Map<String,String>> profile() async { final p=await SharedPreferences.getInstance(); return {'name':p.getString('profile_name')??p.getString(_nameKey)??'','phone':p.getString('profile_phone')??'','photo':p.getString('profile_photo')??''}; }
 }
