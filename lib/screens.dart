@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'models.dart';
 import 'auth_service.dart';
@@ -74,7 +76,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     )),
                     IconButton(onPressed: widget.onRefresh, icon: const Icon(Icons.refresh)),
                     const SizedBox(width: 4),
-                    FutureBuilder<Map<String, String>>(future: AuthService.profile(), builder: (context, snapshot) { final photo = snapshot.data?['photo'] ?? ''; final letter = widget.user.displayName.isNotEmpty ? widget.user.displayName[0] : widget.user.email[0]; return InkWell(onTap: widget.onProfile, borderRadius: BorderRadius.circular(30), child: CircleAvatar(radius: 21, backgroundImage: photo.startsWith('http') ? NetworkImage(photo) : null, child: photo.startsWith('http') ? null : Text(letter.toUpperCase())); }),
+                    FutureBuilder<Map<String, String>>(future: AuthService.profile(), builder: (context, snapshot) { final photo = snapshot.data?['photo'] ?? ''; final letter = widget.user.displayName.isNotEmpty ? widget.user.displayName[0] : widget.user.email[0]; return InkWell(onTap: widget.onProfile, borderRadius: BorderRadius.circular(30), child: CircleAvatar(radius: 21, backgroundImage: _profileImage(photo), child: _profileImage(photo) != null ? null : Text(letter.toUpperCase())); }),
                   ]),
                   const SizedBox(height: 22),
                   const Text('Find your next', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w800, color: ink)),
@@ -411,7 +413,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         const SizedBox(height: 10),
         TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(labelText: 'Mobile number')),
         const SizedBox(height: 10),
-        TextField(controller: _photo, decoration: const InputDecoration(labelText: 'Profile photo URL', hintText: 'https://...')),
+        OutlinedButton.icon(onPressed: () async { final picked = await ImagePicker().pickImage(source: ImageSource.gallery, imageQuality: 82, maxWidth: 900); if (picked != null) { _photo.text = picked.path; if (mounted) setState(() {}); } }, icon: const Icon(Icons.photo_library_outlined), label: const Text('Choose profile photo')),
+        TextField(controller: _photo, decoration: const InputDecoration(labelText: 'Photo file path or public image URL')),
         const SizedBox(height: 8),
         const Text('Use a public image URL. Phone number is saved on this device.', style: TextStyle(fontSize: 11)),
       ])),
@@ -419,7 +422,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
         FilledButton(onPressed: () async {
           final uri = Uri.tryParse(_photo.text.trim());
-          if (_photo.text.trim().isNotEmpty && (uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme))) return;
+          if (_photo.text.trim().isNotEmpty && !File(_photo.text.trim()).existsSync() && (uri == null || !uri.hasScheme || !['http', 'https'].contains(uri.scheme))) return;
           await AuthService.saveProfile(name: _name.text.trim(), phone: _phone.text.trim(), photoUrl: _photo.text.trim());
           if (ctx.mounted) Navigator.pop(ctx);
           if (mounted) setState(() {});
@@ -441,7 +444,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           final fallback = data['name'] ?? widget.user.displayName;
           final name = fallback.isEmpty ? widget.user.email : fallback;
           return Card(child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
-            CircleAvatar(radius: 32, backgroundImage: photo.startsWith('http') ? NetworkImage(photo) : null, child: photo.startsWith('http') ? null : Text(name[0].toUpperCase(), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
+            CircleAvatar(radius: 32, backgroundImage: photo.startsWith('http') ? NetworkImage(photo) : null, child: _profileImage(photo) != null ? null : Text(name[0].toUpperCase(), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.bold))),
             const SizedBox(width: 14),
             Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold)), Text(widget.user.email, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12)), if ((data['phone'] ?? '').isNotEmpty) Text(data['phone']!, style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12))])),
             IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined)),
@@ -465,6 +468,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ]),
     );
   }
+}
+
+ImageProvider? _profileImage(String path) {
+  if (path.startsWith('http://') || path.startsWith('https://')) return NetworkImage(path);
+  if (path.isNotEmpty && File(path).existsSync()) return FileImage(File(path));
+  return null;
 }
 
 class _InfoTile extends StatelessWidget {
