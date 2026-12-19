@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: sarkari-jobs-feed-refresh
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   refresh:
