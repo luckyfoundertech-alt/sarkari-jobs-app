@@ -42,8 +42,12 @@ jobs:
         run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
       - name: Build debug APK
         env:
-          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
-        run: flutter build apk --debug --dart-define=FIREBASE_API_KEY=$FIREBASE_API_KEY
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          flutter build apk --debug \
+            --dart-define=SUPABASE_URL="$SUPABASE_URL" \
+            --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -52,4 +56,4 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-# Debug build pipeline verifies auth, profile, theme and job-feed code on every source update.
+# Debug build pipeline verifies Supabase auth, profile, theme and job-feed code on every source update.
