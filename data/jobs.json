@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "updatedAt": "2026-12-19T09:55:18.238466+00:00",
+  "updatedAt": "2026-12-19T12:52:20.548906+00:00",
   "sourceCount": 6,
   "jobs": [
     {
@@ -23,7 +23,7 @@
       "officialUrl": "https://www.ibps.in/crp-updates/",
       "sourceName": "Institute of Banking Personnel Selection",
       "isOfficialSource": true,
-      "fetchedAt": "2026-12-19T09:55:18.238466+00:00"
+      "fetchedAt": "2026-12-19T12:52:20.548906+00:00"
     },
     {
       "id": "446bf4b525fc441572",
@@ -45,7 +45,7 @@
       "officialUrl": "https://www.ibps.in/crp-updates/",
       "sourceName": "Institute of Banking Personnel Selection",
       "isOfficialSource": true,
-      "fetchedAt": "2026-12-19T09:55:18.238466+00:00"
+      "fetchedAt": "2026-12-19T12:52:20.548906+00:00"
     },
     {
       "id": "9efb6ea343619f6cbb",
@@ -67,7 +67,7 @@
       "officialUrl": "https://www.ibps.in/crp-updates/",
       "sourceName": "Institute of Banking Personnel Selection",
       "isOfficialSource": true,
-      "fetchedAt": "2026-12-19T09:55:18.238466+00:00"
+      "fetchedAt": "2026-12-19T12:52:20.548906+00:00"
     },
     {
       "id": "bc923fbaf1869b1f18",
@@ -83,13 +83,13 @@
       "fee": "Not specified in extracted text",
       "salary": "Not specified in extracted text",
       "location": "See official notice",
-      "description": "Date: 15th December 2026 INSTITUTE OF BANKING PERSONNEL SELECTION, Mumbai. IBPS invites sealed quotes for following RHEL support and services purchase as per the below given specifications: Tender Reference No : IBPS/RFP/12/2026/TSS/RHEL Sr. No. Software Description No. of license 1 Red Hat Enterprise Linux Server (Physical or Virtual Nodes 1-2 socket ,Guest 1) 1 Years Premium Support Subscription Customer ID : 6191929 4 Minimum Eligibility Criteria: The Bidder must be: 1) Authorized dealer (AUD)/ Red Hat Partner/distributer of Red Hat Software. (Provide MAF/Partnership Certificate) 2) Registered Company in existence for last 3 years. (Attach Proof). 3) Minimum annual turnover of Rs.2 crores during last 3 financial years (Provide photo copy of audited Balance sheets of last 3 years 2023-24, 2024-25 and 2025-26). 4) Existence in core IT Software sales and services experience for the last 2 years. (Attach Proof). General Terms and Conditi",
+      "description": "Official recruitment notice link. Open the notification to verify eligibility, dates, fees and post details.",
       "applyUrl": "https://www.ibps.in/crp-updates/",
       "notificationUrl": "https://www.ibps.in/wp-content/uploads/Tender-for-renewal-of-RedHat-Enterprise-Linux-Server-Licenses_December-2.pdf",
       "officialUrl": "https://www.ibps.in/crp-updates/",
       "sourceName": "Institute of Banking Personnel Selection",
       "isOfficialSource": true,
-      "fetchedAt": "2026-12-19T09:55:18.238466+00:00"
+      "fetchedAt": "2026-12-19T12:52:20.548906+00:00"
     }
   ]
 }
