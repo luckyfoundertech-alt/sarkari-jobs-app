@@ -198,7 +198,7 @@ class _AuthScreenState extends State<AuthScreen> {
                     ),
                     if (!AuthService.configured)
                       const Text(
-                        'Account services need Firebase setup before sign-in can work.',
+                        'Supabase Auth setup is required before sign-in can work.',
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 11, color: Colors.orange),
                       ),
